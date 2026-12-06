@@ -573,6 +573,42 @@ Untagged ACR manifests accumulate one per push:
 az acr manifest list-metadata -r acrmilestonecommanddev -n mc-milestone-service --query "[?tags==null].digest" -o tsv | % { az acr repository delete -n acrmilestonecommanddev --image "mc-milestone-service@$_" --yes }
 ```
 
+### 8.2 The new subscription, and what dev costs on it (2026-12-06)
+
+The trial subscription is gone. Its replacement is a **pay-as-you-go** subscription in a **new
+Entra tenant** — not eligible for a second free trial — with **no spending limit**: nothing switches
+the estate off any more, so nothing stops the bill either. `budget.bicep` is the only alarm on
+money and goes in before any resource.
+
+What the templates cost, priced from the Azure retail price API for `francecentral` on
+2026-12-06 (EUR, excl. VAT; Container Apps per-second rates read in USD and converted at Azure's
+own 0.91, because the EUR feed rounds them to zero):
+
+| Item | Sizing | €/month |
+|---|---|---|
+| 5 container apps | 0.5 vCPU / 1 GiB, **1 warm replica each**, idle rate, after the monthly free grant (180k vCPU-s, 360k GiB-s) | ~52 |
+| Postgres Flexible | B1ms, €0.0173/h | 12.60 |
+| Postgres storage | 32 GB (price not in the feed — estimate) | ~3.50 |
+| ACR Basic | €0.1519/day | 4.60 |
+| Log Analytics | 5 GB/month free, then €2.52/GB, 1 GB/day cap | 0 (worst case ~63) |
+| Key Vault, blob, backups (7 d, ≤ provisioned storage) | | < 1 |
+| 4 Static Web Apps (Free), Web PubSub (Free_F1) | | 0 |
+| **Always-on total** | | **≈ 74** |
+
+A replica billed as *active* rather than idle costs 8× the vCPU rate: if a JVM never drops under
+the idle threshold, the five apps reach ~€175. Front Door is not deployed and would add €32.
+
+**Chosen: option C** — `warmReplicas = 0` in `platform.dev.bicepparam`, every service scales to
+zero, Postgres stopped between sessions → **~€15–25/month**, budget at €30. The cost is a cold
+start (~40 s, the gateway may 504 the first request) and an hourly sweeper that only runs while
+the app is in use. `warmReplicas = 1` is the way back to always-on.
+
+```powershell
+# between sessions — compute stops billing, storage does not; Azure restarts it after 7 days
+az postgres flexible-server stop  -g rg-milestone-command-dev --name psql-milestone-command-dev
+az postgres flexible-server start -g rg-milestone-command-dev --name psql-milestone-command-dev
+```
+
 ---
 
 ## 9. Not hardened yet — the list, so it is not a surprise

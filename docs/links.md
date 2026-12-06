@@ -187,8 +187,12 @@ Not secrets — every one of these appears in an issued token or a public discov
 
 | | |
 |---|---|
-| Tenant id | `5b6fa978-e0da-4f01-bb84-37309bc3fe60` |
-| API client id (the `aud` that matches) | `92b0c16e-738b-4410-8ebd-a7dc49850d84` |
+| Tenant id | `66b0550e-81b1-4eed-8d93-8d140e161105` (since 2026-12-06; was `5b6fa978-…` with the trial subscription) |
+| Subscription | `925f34c3-d3cd-4136-bba0-4f72dfec49d1`, pay-as-you-go |
+| API client id (the `aud` that matches) | `b9e6cf28-4b69-4950-91bc-80bbf8d02a7f` |
+| Web (SPA) client id | `d9e53b66-de09-4cbe-b8ab-0bfc5299d6d1` |
+| GitHub Actions client id · SP object id | `27ca1e6f-96ca-4e29-ada8-0fd905b6eb62` · `4c0afeaa-adc7-44fa-b92d-03e8ed8f6383` |
+| Automation client id | `53e310fb-7af0-46cb-9cfb-d92343e4ff4b` |
 | Identifier URI | `api://milestone-command` |
 | Issuer | `https://login.microsoftonline.com/{tenant}/v2.0` |
 

@@ -44,6 +44,11 @@ param containerEnvName string = 'cae-milestone-command-${env}'
 @description('Image tag every service and job starts on. The pipeline moves apps to :<sha> on each push; this is the tag a fresh deployment or a rollback to "whatever main is" uses.')
 param imageTag string = 'main'
 
+@description('Replicas every service keeps running with no traffic. 1 = always answers, ~€10.50/month per service at idle rates; 0 = scales to zero, costs nothing when unused, and the first request after a quiet spell waits out a ~40 s JVM start (the gateway may answer 504 to it). Dev runs at 0 since the 2026-12 move to a pay-as-you-go subscription (runbook §8.2).')
+@minValue(0)
+@maxValue(1)
+param warmReplicas int = env == 'prod' ? 1 : 0
+
 @description('Entra tenant the services pin issuer-uri to (AZURE_TENANT_ID). The one value that makes the platform single-tenant — tenancy.md.')
 param entraTenantId string
 
@@ -199,8 +204,9 @@ module gateway 'modules/container-app.bicep' = {
     image: '${acr}/mc-api-gateway:${imageTag}'
     port: 8080
     external: true
-    // The front door must answer; a cold JVM is a 30-second outage.
-    minReplicas: 1
+    // The front door must answer; a cold JVM is a 30-second outage — which
+    // dev now accepts to cost nothing when unused (warmReplicas).
+    minReplicas: warmReplicas
     maxReplicas: isProd ? 4 : 2
     // The internal-ingress FQDN form, https://<app>.internal.<env domain>:
     // it is what the hand-built gateway has routed with since 2026-08-24,
@@ -226,8 +232,9 @@ module milestone 'modules/container-app.bicep' = {
     registryServer: acr
     image: '${acr}/mc-milestone-service:${imageTag}'
     port: 8081
-    // The hourly status sweeper needs a live process (backend §12).
-    minReplicas: 1
+    // The hourly status sweeper needs a live process (backend §12). At
+    // warmReplicas 0 it runs only while someone is using the app.
+    minReplicas: warmReplicas
     maxReplicas: 2
     envVars: concat(commonEnv, [
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'milestone_db') }
@@ -263,7 +270,7 @@ module identitySvc 'modules/container-app.bicep' = {
     // a cold start here is a 504 at the gateway, not a missing name
     // (the load test's third run died on exactly that, 2026-09-20). The
     // same reasoning that keeps template and integration warm.
-    minReplicas: 1
+    minReplicas: warmReplicas
     maxReplicas: 2
     envVars: concat(commonEnv, [
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'identity_db') }
@@ -290,7 +297,7 @@ module template 'modules/container-app.bicep' = {
     // out a 40 s JVM cold start and the gateway answered 504 at 30. The
     // two services a planner uses interactively keep one replica warm;
     // ~€10/month each is cheaper than the first impression.
-    minReplicas: 1
+    minReplicas: warmReplicas
     maxReplicas: 2
     envVars: concat(commonEnv, [
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'template_db') }
@@ -315,7 +322,7 @@ module integration 'modules/container-app.bicep' = {
     port: 8085
     // No database, no state — but a planner is waiting on the other side
     // of the upload, so one replica stays warm (see template-service).
-    minReplicas: 1
+    minReplicas: warmReplicas
     maxReplicas: 2
     envVars: commonEnv
   }

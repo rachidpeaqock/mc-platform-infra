@@ -16,15 +16,19 @@ param containerEnvName = readEnvironmentVariable('MC_CONTAINER_ENV_NAME', 'cae-m
 
 param imageTag = 'main'
 
+// Option C of the 2026-12 cost study (runbook §8.2): nothing runs while
+// nobody uses it. 1 brings every service back to always-on (~+€52/month).
+param warmReplicas = 0
+
 // The tenant every service pins issuer-uri to. An identifier, in every
 // token; also the default in each application.yml.
-param entraTenantId = '5b6fa978-e0da-4f01-bb84-37309bc3fe60'
+param entraTenantId = '66b0550e-81b1-4eed-8d93-8d140e161105'
 
 // The administrator password, read out of the vault by the deployer's own
 // identity as the deployment is submitted. Requires the bootstrap step
 // (runbook §1) to have run once. Subscription id is an identifier.
 param postgresAdminPassword = az.getSecret(
-  'f5dd2845-c223-47a4-9539-724ad720e327',
+  '925f34c3-d3cd-4136-bba0-4f72dfec49d1',
   'rg-milestone-command-dev',
   'kv-mc-milestone-dev',
   'pg-admin-password'

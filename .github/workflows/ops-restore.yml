@@ -1,0 +1,105 @@
+name: Ops · database restore
+
+# The other half of ops-backup.yml: loads a `database-backup` artifact into
+# the server's databases, from a runner, because the development machine
+# cannot reach port 5432 (runbook §0). Written 2026-12-06 to carry the
+# 2026-09-26 copy onto the new subscription (runbook §8.2).
+#
+#   gh workflow run ops-restore.yml -f backup_run_id=36263480710 \
+#     -f remap="ba327075-…=c5f0452a-… 6ef0a031-…=1298e234-…"
+#
+# Order on a new server: platform deploy (creates the empty databases) →
+# THIS → job-bootstrap-db (hands every table to the service login) →
+# job-migrate-* (applies only what is newer than the copy). The dump carries
+# flyway_schema_history, so Flyway sees the copy as migrated.
+#
+# `remap` exists because a new Entra tenant gives every person and every
+# application a new object id, and the services key users by the token's
+# `oid`. It is a list of old=new pairs, substituted as plain text in the
+# SQL — safe for GUIDs, which occur nowhere by accident.
+#
+# Refuses any database that already has tables: this restores into empty
+# databases, it does not merge.
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: Run id of the ops-backup run whose artifact to restore
+        type: string
+        required: true
+      databases:
+        description: Which databases to restore
+        type: string
+        default: milestone_db identity_db template_db
+      remap:
+        description: Space-separated old=new pairs replaced in the SQL (object ids, app ids)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+  actions: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RG: rg-milestone-command-dev
+      SERVER: psql-milestone-command-dev
+      VAULT: kv-mc-milestone-dev
+      ADMIN: mcadmin
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: database-backup
+          path: dump
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restore
+        env:
+          DATABASES: ${{ inputs.databases }}
+          REMAP: ${{ inputs.remap }}
+        run: |
+          set -euo pipefail
+          fqdn=$(az postgres flexible-server show -g "$RG" -n "$SERVER" --query fullyQualifiedDomainName -o tsv)
+          pw=$(az keyvault secret show --vault-name "$VAULT" -n pg-admin-password --query value -o tsv)
+          echo "::add-mask::$pw"
+          ls -l dump
+
+          psql() { docker run --rm -i -e PGPASSWORD="$pw" postgres:17-alpine psql -h "$fqdn" -U "$ADMIN" -v ON_ERROR_STOP=1 -q "$@"; }
+
+          for db in $DATABASES; do
+            echo "::group::$db"
+            f="dump/$db.sql.gz"
+            [ -f "$f" ] || { echo "::error::$f is not in the artifact"; exit 1; }
+            n=$(psql -d "$db" -tA -c "select count(*) from information_schema.tables where table_schema='public'")
+            if [ "$n" != "0" ]; then
+              echo "::error::$db already has $n tables — this restores into empty databases only"; exit 1
+            fi
+            gunzip -c "$f" > "/tmp/$db.sql"
+            for pair in $REMAP; do
+              old="${pair%%=*}"; new="${pair#*=}"
+              c=$(grep -o "$old" "/tmp/$db.sql" | wc -l || true)
+              sed -i "s/$old/$new/g" "/tmp/$db.sql"
+              echo "remapped ${old:0:8}… → ${new:0:8}…: $c occurrences"
+            done
+            psql -d "$db" < "/tmp/$db.sql"
+            psql -d "$db" -tA -c "select 'tables: ' || count(*) from information_schema.tables where table_schema='public'"
+            echo "::endgroup::"
+          done
+
+          echo "::group::what is there now"
+          psql -d milestone_db -tA -c "select 'projects ' || count(*) from project union all select 'milestones ' || count(*) from milestone union all select 'log entries ' || count(*) from milestone_log" || true
+          psql -d template_db -tA -c "select 'templates ' || count(*) from template" || true
+          psql -d identity_db -tA -c "select 'users ' || count(*) from app_user" || true
+          echo "::endgroup::"

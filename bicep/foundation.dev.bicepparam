@@ -16,4 +16,4 @@ param deployerPrincipalId = readEnvironmentVariable('MC_DEPLOYER_OBJECT_ID')
 // app id (a role assignment names the principal). Sprint 24: it reads the
 // automation secret to run the load test.
 //   az ad sp show --id (gh variable get AZURE_CLIENT_ID -R rachidpeaqock/mc-platform-infra) --query id -o tsv
-param ciPrincipalId = 'db248ab7-5e95-46a6-ae1f-2989ff761f99'
+param ciPrincipalId = '4c0afeaa-adc7-44fa-b92d-03e8ed8f6383'

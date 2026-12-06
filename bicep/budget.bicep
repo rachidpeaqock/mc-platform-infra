@@ -8,7 +8,10 @@
 //   az deployment sub create -l francecentral \
 //     -f bicep/budget.bicep -p env=dev opsEmail=… startDate=2026-10-01
 //
-// On the free trial the spending limit already stops billing dead; this
+// Since 2026-12 the subscription is pay-as-you-go with no spending limit:
+// this is the only alarm on money, and it goes in before any resource.
+//
+// On a free trial the spending limit stops billing dead; this
 // is the warning BEFORE that happens, because the limit stopping billing
 // also stops the gateway. On a pay-as-you-go subscription it is the only
 // thing between a misconfigured scale rule and an invoice.
@@ -18,8 +21,8 @@ targetScope = 'subscription'
 @description('Environment discriminator: dev, prod')
 param env string
 
-@description('Monthly amount in the subscription\'s billing currency. azure-deployment-plan.md §11 puts the pilot at ~€35–50; 60 leaves headroom without hiding a doubling.')
-param amount int = 60
+@description('Monthly amount in the subscription\'s billing currency. The 2026-12 cost study (runbook §8.2) puts dev at ~€15–25 with every service scaling to zero; 30 leaves headroom and fires long before the ~€74 an always-on estate costs. Raise it with warmReplicas.')
+param amount int = 30
 
 @description('First day of the month the budget starts, YYYY-MM-01')
 param startDate string
