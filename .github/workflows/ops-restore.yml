@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 30
     env:
       RG: rg-milestone-command-dev
-      SERVER: psql-milestone-command-dev
+      SERVER: psql-milestone-command-dev-ne
       VAULT: kv-mc-milestone-dev
       ADMIN: mcadmin
     steps:

@@ -44,6 +44,12 @@ param containerEnvName string = 'cae-milestone-command-${env}'
 @description('Image tag every service and job starts on. The pipeline moves apps to :<sha> on each push; this is the tag a fresh deployment or a rollback to "whatever main is" uses.')
 param imageTag string = 'main'
 
+@description('Region of the Postgres server only. Defaults to location. ⚠️ A new pay-as-you-go subscription is refused Flexible Server in some regions with SkuNotAvailable even though list-skus shows the SKU unrestricted — francecentral did exactly that on 2026-12-06 (runbook §8.2).')
+param postgresLocation string = location
+
+@description('Postgres server name. ⚠️ A failed create leaves ARM holding the name in its original region for a while (InvalidResourceLocation on a retry elsewhere), so moving region can mean a new name.')
+param postgresServerName string = 'psql-milestone-command-${env}'
+
 @description('Replicas every service keeps running with no traffic. 1 = always answers, ~€10.50/month per service at idle rates; 0 = scales to zero, costs nothing when unused, and the first request after a quiet spell waits out a ~40 s JVM start (the gateway may answer 504 to it). Dev runs at 0 since the 2026-12 move to a pay-as-you-go subscription (runbook §8.2).')
 @minValue(0)
 @maxValue(1)
@@ -103,7 +109,8 @@ module postgres 'modules/postgres.bicep' = {
   name: 'postgres'
   params: {
     env: env
-    location: location
+    location: postgresLocation
+    name: postgresServerName
     adminPassword: postgresAdminPassword
     entraAdminObjectId: postgresEntraAdminObjectId
     entraAdminLogin: postgresEntraAdminLogin

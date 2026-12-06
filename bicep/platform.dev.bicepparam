@@ -6,6 +6,13 @@ param env = 'dev'
 param location = 'francecentral'
 param staticWebAppLocation = 'eastus2'
 
+// francecentral answered SkuNotAvailable for B1ms on the new subscription
+// (2026-12-06). North Europe: same price, ~20 ms from the apps.
+param postgresLocation = 'northeurope'
+// And a new name: the failed francecentral create left ARM holding the old
+// one there (InvalidResourceLocation).
+param postgresServerName = 'psql-milestone-command-dev-ne'
+
 // ⚠️ Runbook step 0. The environment ca-api-gateway already lives in was
 // created by hand and its name was not recorded. Find it:
 //   az containerapp env list -g rg-milestone-command-dev --query "[].name" -o tsv

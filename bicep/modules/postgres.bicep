@@ -17,6 +17,9 @@ param env string
 
 param location string
 
+@description('Server name — global, it is the FQDN. Defaults to the historical one.')
+param name string = 'psql-milestone-command-${env}'
+
 @description('Administrator login name — used only by the bootstrap job and the restore drill')
 param adminLogin string = 'mcadmin'
 
@@ -40,7 +43,7 @@ param databases array = [
 var isProd = env == 'prod'
 
 resource server 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
-  name: 'psql-milestone-command-${env}'
+  name: name
   location: location
   sku: {
     // B1ms in dev: one burstable vCPU, 2 GiB, the cheapest server that
