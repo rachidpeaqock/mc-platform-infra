@@ -603,10 +603,20 @@ zero, Postgres stopped between sessions → **~€15–25/month**, budget at €
 start (~40 s, the gateway may 504 the first request) and an hourly sweeper that only runs while
 the app is in use. `warmReplicas = 1` is the way back to always-on.
 
+**How the move went (2026-12-06), for next time:** Entra copied from the old tenant (which still
+answers Graph after its subscription died) with the same role and scope ids; foundation; vault
+bootstrap with a fresh admin password; images via CI with `CONTAINER_APPS_RG` unset; platform —
+⚠️ Postgres refused in `francecentral` (`SkuNotAvailable`), and the failed create kept the name
+there, so the server is **`psql-milestone-command-dev-ne` in `northeurope`**; `ops-restore.yml`
+with the old→new object ids (988 replaced); `job-bootstrap-db`; the migrate jobs;
+`CONTAINER_APPS_RG` back; the front ends with the new hosts, gateway domain (`niceriver-43ec4574`)
+and Web client id. Evidence photos did not survive — their records point at blobs that no longer
+exist.
+
 ```powershell
 # between sessions — compute stops billing, storage does not; Azure restarts it after 7 days
-az postgres flexible-server stop  -g rg-milestone-command-dev --name psql-milestone-command-dev
-az postgres flexible-server start -g rg-milestone-command-dev --name psql-milestone-command-dev
+az postgres flexible-server stop  -g rg-milestone-command-dev --name psql-milestone-command-dev-ne
+az postgres flexible-server start -g rg-milestone-command-dev --name psql-milestone-command-dev-ne
 ```
 
 ---

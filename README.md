@@ -143,9 +143,9 @@ The three apps are **live**, and so is the platform behind them: gateway → mil
 
 | App | URL |
 |---|---|
-| shell | https://gentle-moss-010767c0f.7.azurestaticapps.net |
-| dashboards | https://yellow-sand-06533ac0f.7.azurestaticapps.net |
-| templates | https://orange-moss-08f7c2d0f.7.azurestaticapps.net |
+| shell | https://black-field-01100fd0f.5.azurestaticapps.net |
+| dashboards | https://lively-bush-07ec6d30f.3.azurestaticapps.net |
+| templates | https://icy-stone-0cf91560f.5.azurestaticapps.net |
 
 A push to `main` publishes; a pull request gets its own preview environment, torn down when it closes. The deploy job ships the artifact the build job already verified rather than rebuilding — a deploy that rebuilds can ship a bundle the checks never saw.
 
