@@ -643,6 +643,13 @@ az deployment group what-if -g rg-milestone-command-dev -f bicep/platform.bicep 
 az deployment group create  -g rg-milestone-command-dev -f bicep/platform.bicep -p bicep/platform.dev.bicepparam
 ```
 
+⚠️ **First attempt, 2026-12-09:** the provider `Microsoft.CognitiveServices` had to be registered (free). Then
+the what-if failed in preflight with `715-123420 - Our system has detected this request as unusual activity
+for your account`. Azure does this to new pay-as-you-go subscriptions that create AI resources. Nothing
+was created. The fix is an Azure support request from the subscription owner (portal → Help + support →
+*Service and subscription limits* / Cognitive Services, quoting the code and the tracking id
+`b51d8ca7-1da6-4eeb-8dba-4cd46a74fa01`). Then run the steps above again.
+
 Then one real draft from the Templates app, and its row:
 `select outcome, input_tokens, output_tokens, cost_usd from assistant_usage order by id desc limit 1;`
 
