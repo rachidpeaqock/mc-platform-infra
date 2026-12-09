@@ -619,6 +619,44 @@ az postgres flexible-server stop  -g rg-milestone-command-dev --name psql-milest
 az postgres flexible-server start -g rg-milestone-command-dev --name psql-milestone-command-dev-ne
 ```
 
+### 8.3 The AI template assistant (written 2026-12-08, not deployed yet)
+
+"Draft with AI" in mc-templates → `POST /api/v1/templates/drafts` (gateway route `template-drafts`,
+180 s timeout) → template-service → Claude Opus 5.5 on Microsoft Foundry, keyless, as `id-mc-apps`.
+Nothing is stored except one ledger row per draft (`assistant_usage`: who, when, outcome, tokens,
+cost). Why and what it costs: [ai-template-assistant-study.md](ai-template-assistant-study.md).
+
+**Off by default.** With `assistantFoundryResource` empty, template-service answers 503
+`assistant.unavailable` and the rest of the estate is unchanged.
+
+**Turning it on is the subscription owner's decision**, because the deployment *accepts Anthropic's
+Azure Marketplace offer* on the subscription and starts pay-per-token billing. The attestation is
+three facts about the subscriber, read from the environment and never defaulted:
+
+```powershell
+$env:MC_CLAUDE_ORG_NAME = '<legal name>'; $env:MC_CLAUDE_COUNTRY = 'FR'; $env:MC_CLAUDE_INDUSTRY = 'technology'
+az deployment group what-if -g rg-milestone-command-dev -f bicep/ai.bicep -p bicep/ai.dev.bicepparam
+az deployment group create  -g rg-milestone-command-dev -f bicep/ai.bicep -p bicep/ai.dev.bicepparam
+
+$env:MC_ASSISTANT_FOUNDRY_RESOURCE = 'ai-milestone-command-dev'
+az deployment group what-if -g rg-milestone-command-dev -f bicep/platform.bicep -p bicep/platform.dev.bicepparam
+az deployment group create  -g rg-milestone-command-dev -f bicep/platform.bicep -p bicep/platform.dev.bicepparam
+```
+
+Then one real draft from the Templates app, and its row:
+`select outcome, input_tokens, output_tokens, cost_usd from assistant_usage order by id desc limit 1;`
+
+| | |
+|---|---|
+| Region | `swedencentral`, Global Standard — the only European option for Claude on Foundry. ⚠️ Requests may be processed outside the EU; there is no EU data zone for Claude yet. The sheet tells planners to leave client names out. |
+| Fixed cost | none — the account and a Global Standard deployment cost nothing idle |
+| Per draft | ~€0.30–0.50 (Opus 5.5, ~15k in / ~12k out) |
+| Hard ceiling | template-service's ledger: 10 a person a day, 20 in all a day, **40 a month** (~€19). `ASSISTANT_*_LIMIT_*` env vars. Postgres-backed, so scale-to-zero does not reset it. |
+| Budget | ⚠️ Marketplace charges may not show under the resource-group budget — the ledger's ceiling is the bound that holds; check the first invoice. |
+
+**Off again:** `MC_ASSISTANT_FOUNDRY_RESOURCE=''` and redeploy platform (the assistant answers 503); to
+stop everything, delete the deployment `claude-opus-5-5` on `ai-milestone-command-dev`.
+
 ---
 
 ## 9. Not hardened yet — the list, so it is not a surprise

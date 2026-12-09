@@ -27,6 +27,10 @@ param imageTag = 'main'
 // nobody uses it. 1 brings every service back to always-on (~+€52/month).
 param warmReplicas = 0
 
+// The AI template assistant: on once ai.bicep has been deployed (runbook
+// §8.3). Empty switches it off; the estate is otherwise unchanged.
+param assistantFoundryResource = readEnvironmentVariable('MC_ASSISTANT_FOUNDRY_RESOURCE', '')
+
 // The tenant every service pins issuer-uri to. An identifier, in every
 // token; also the default in each application.yml.
 param entraTenantId = '66b0550e-81b1-4eed-8d93-8d140e161105'

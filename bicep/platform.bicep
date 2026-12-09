@@ -62,6 +62,9 @@ param entraTenantId string
 @description('Flexible Server administrator password — from the vault via getSecret() in the bicepparam, never typed')
 param postgresAdminPassword string
 
+@description('The Foundry account the AI template assistant calls (ai.bicep\'s accountName). Empty = the assistant is switched off and answers 503; nothing else changes.')
+param assistantFoundryResource string = ''
+
 @description('Entra user who may administer Postgres without the password (object id). Empty skips it.')
 param postgresEntraAdminObjectId string = ''
 
@@ -310,6 +313,15 @@ module template 'modules/container-app.bicep' = {
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'template_db') }
       { name: 'DB_USER', value: 'template_svc' }
       { name: 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE', value: '4' }
+      // The AI template assistant (ai.bicep). Switched on only when a
+      // Foundry account is named. The quota (V2 ledger, 40 drafts a month)
+      // is template-service's default and needs nothing here.
+      { name: 'ASSISTANT_ENABLED', value: empty(assistantFoundryResource) ? 'false' : 'true' }
+      { name: 'ASSISTANT_FOUNDRY_RESOURCE', value: assistantFoundryResource }
+      // DefaultAzureCredential picks the user-assigned identity by its
+      // client id; without it, it looks for a system-assigned one and the
+      // Entra token for Foundry never arrives.
+      { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
     ])
     secrets: [
       { name: 'db-password', envName: 'DB_PASSWORD', keyVaultUrl: '${secretUrl}pg-template-svc-password' }
