@@ -658,7 +658,8 @@ Then one real draft from the Templates app, and its row:
 | Region | `swedencentral`, Global Standard — the only European option for Claude on Foundry. ⚠️ Requests may be processed outside the EU; there is no EU data zone for Claude yet. The sheet tells planners to leave client names out. |
 | Fixed cost | none — the account and a Global Standard deployment cost nothing idle |
 | Per draft | ~€0.30–0.50 (Opus 5.5, ~15k in / ~12k out) |
-| Hard ceiling | template-service's ledger: 10 a person a day, 20 in all a day, **40 a month** (~€19). `ASSISTANT_*_LIMIT_*` env vars. Postgres-backed, so scale-to-zero does not reset it. |
+| Per chat message | ~€0.03–0.10 ("Ask AI" beside the grid, streamed; low effort, edits only) |
+| Hard ceiling | template-service's ledger: drafts 10 a person a day, 20 in all a day, 40 a month; chat 30 a person a day, 100 in all a day; and **one monthly budget over both, $25 (~€23)** (`ASSISTANT_MONTHLY_BUDGET_USD`). Postgres-backed, so scale-to-zero does not reset it. |
 | Budget | ⚠️ Marketplace charges may not show under the resource-group budget — the ledger's ceiling is the bound that holds; check the first invoice. |
 
 **Off again:** `MC_ASSISTANT_FOUNDRY_RESOURCE=''` and redeploy platform (the assistant answers 503); to
