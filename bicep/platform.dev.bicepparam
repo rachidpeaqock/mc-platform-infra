@@ -27,9 +27,13 @@ param imageTag = 'main'
 // nobody uses it. 1 brings every service back to always-on (~+€52/month).
 param warmReplicas = 0
 
-// The AI template assistant: on once ai.bicep has been deployed (runbook
-// §8.3). Empty switches it off; the estate is otherwise unchanged.
+// The AI template assistant (runbook §8.3): two ways to the same model,
+// either or both. Foundry once ai.bicep has been deployed; Anthropic's own
+// API once the vault holds anthropic-api-key. Neither = switched off, and
+// the estate is otherwise unchanged.
 param assistantFoundryResource = readEnvironmentVariable('MC_ASSISTANT_FOUNDRY_RESOURCE', '')
+param assistantAnthropicDirect = readEnvironmentVariable('MC_ASSISTANT_ANTHROPIC_DIRECT', 'false') == 'true'
+param assistantPrimary = readEnvironmentVariable('MC_ASSISTANT_PRIMARY', 'foundry')
 
 // The tenant every service pins issuer-uri to. An identifier, in every
 // token; also the default in each application.yml.

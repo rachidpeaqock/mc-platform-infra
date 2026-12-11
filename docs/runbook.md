@@ -626,10 +626,38 @@ az postgres flexible-server start -g rg-milestone-command-dev --name psql-milest
 Nothing is stored except one ledger row per draft (`assistant_usage`: who, when, outcome, tokens,
 cost). Why and what it costs: [ai-template-assistant-study.md](ai-template-assistant-study.md).
 
-**Off by default.** With `assistantFoundryResource` empty, template-service answers 503
-`assistant.unavailable` and the rest of the estate is unchanged.
+**Off by default.** With no provider configured, template-service answers 503 `assistant.unavailable`
+and the rest of the estate is unchanged.
 
-**Turning it on is the subscription owner's decision**, because the deployment *accepts Anthropic's
+**Two providers, one switch (2026-12-11).** The same model can be reached on Foundry (below) or from
+Anthropic directly, the plan B for the Azure block. Configure either or both:
+
+| Set before the platform deploy | Effect |
+|---|---|
+| `MC_ASSISTANT_FOUNDRY_RESOURCE='ai-milestone-command-dev'` | Claude on Foundry |
+| `MC_ASSISTANT_ANTHROPIC_DIRECT='true'` | Claude from Anthropic, with the vault secret `anthropic-api-key` |
+| `MC_ASSISTANT_PRIMARY='foundry'` or `'anthropic'` | with both: which is asked first (default `foundry`) |
+
+With both, the second takes over by itself when the first is down: an HTTP error, unreachable, or no
+sign-in. It does **not** take over when the model answered but declined or ran out of room (already
+paid for), when the planner has started reading a reply, or when the first call failed after more than
+20 s (the gateway's three minutes would run out). Look for `assistant.fallback` in the log; a steady
+stream of them means the first provider needs attention. Both share one ledger and one budget.
+
+⚠️ For Anthropic direct: the owner creates the account and a key at platform.claude.com, sets a spend
+limit there (the bill is separate from Azure, so the Azure budget does not see it), and stores the key
+as `anthropic-api-key` in the vault, typed into a hidden prompt in their own terminal:
+
+```powershell
+$k = [Net.NetworkCredential]::new('', (Read-Host 'Anthropic API key' -AsSecureString)).Password
+az deployment group create -g rg-milestone-command-dev -n anthropic-key -f bicep/vault-secret.bicep -p name=anthropic-api-key value=$k -o none
+Remove-Variable k
+```
+
+**The secret must exist before the platform deploy**, or the new revision fails. The key goes nowhere
+else.
+
+**Turning Foundry on is the subscription owner's decision**, because the deployment *accepts Anthropic's
 Azure Marketplace offer* on the subscription and starts pay-per-token billing. The attestation is
 three facts about the subscriber, read from the environment and never defaulted:
 
@@ -662,8 +690,9 @@ Then one real draft from the Templates app, and its row:
 | Hard ceiling | template-service's ledger: drafts 10 a person a day, 20 in all a day, 40 a month; chat 30 a person a day, 100 in all a day; and **one monthly budget over both, $25 (~€23)** (`ASSISTANT_MONTHLY_BUDGET_USD`). Postgres-backed, so scale-to-zero does not reset it. |
 | Budget | ⚠️ Marketplace charges may not show under the resource-group budget — the ledger's ceiling is the bound that holds; check the first invoice. |
 
-**Off again:** `MC_ASSISTANT_FOUNDRY_RESOURCE=''` and redeploy platform (the assistant answers 503); to
-stop everything, delete the deployment `claude-opus-5-5` on `ai-milestone-command-dev`.
+**Off again:** `MC_ASSISTANT_FOUNDRY_RESOURCE=''`, `MC_ASSISTANT_ANTHROPIC_DIRECT='false'` and redeploy
+platform (the assistant answers 503); to stop everything, delete the deployment `claude-opus-5-5` on
+`ai-milestone-command-dev` and disable the key at platform.claude.com.
 
 ---
 
