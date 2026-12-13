@@ -260,6 +260,10 @@ next to Archivo. Server problem details carry a stable `code`; the client owns t
   for the field population (e-mail one-time code, no password), plus a **shared-device mode** for
   a phone that lives at a weighbridge, where the checker picks their name and enters a PIN and the
   ticket records both device and person.
+  **Revised by the MC-1104 spike ([field-identity.md](./field-identity.md), proposed 2026-12-13):**
+  the checkers work for the same contractor, so they come in as B2B guests of its tenant with an
+  e-mail code (tenancy.md §2), not through a separate External ID tenant. No issuer is widened.
+  The shared-device mode stays.
 - **Scope.** A checker records only at the stations they are assigned to. That assignment is
   **production-service's own data** (`station_assignment`), checked by production-service — it is
   not a platform role, so it does not reopen `user_project_role`. The FIELD app role still gates
