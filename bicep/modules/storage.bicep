@@ -2,8 +2,10 @@
 // Evidence storage — the photographs a crew lead takes on a slip
 // ============================================================
 // milestone-service (MC-424, contract 2.5.0) writes digest-checked blobs
-// to one container and reads them back through the API; nothing else
-// touches this account. The service takes a connection string
+// to one container and reads them back through the API. Since MC-1114,
+// production-service does the same for delivery-note photographs, in a
+// container of its own (`ticket-photos`, created by the service on first
+// use). Nothing else touches this account. The service takes a connection string
 // (EVIDENCE_STORAGE_CONNECTION_STRING), which is why the key is written
 // to Key Vault here rather than the app being granted a data role —
 // swapping to `DefaultAzureCredential` is a service change, recorded in

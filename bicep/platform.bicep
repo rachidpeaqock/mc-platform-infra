@@ -379,9 +379,14 @@ module production 'modules/container-app.bicep' = {
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'production_db') }
       { name: 'DB_USER', value: 'production_svc' }
       { name: 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE', value: '4' }
+      // MC-1114: delivery-note photographs, in the evidence account, in a
+      // container of their own the service creates on first use. No new
+      // resource; storage grows with photographs.
+      { name: 'PHOTO_CONTAINER', value: 'ticket-photos' }
     ])
     secrets: [
       { name: 'db-password', envName: 'DB_PASSWORD', keyVaultUrl: '${secretUrl}pg-production-svc-password' }
+      { name: 'evidence-connection-string', envName: 'EVIDENCE_STORAGE_CONNECTION_STRING', keyVaultUrl: '${secretUrl}evidence-connection-string' }
     ]
   }
 }
