@@ -174,9 +174,10 @@ var envDomain = containerEnv.outputs.defaultDomain
 //   milestone  2 replicas × 6  = 12
 //   identity   2 replicas × 4  =  8
 //   template   2 replicas × 4  =  8
+//   production 2 replicas × 4  =  8
 //   jobs, admin, the sweeper's ShedLock              ~ 6
 //                                                    ---
-//                                                     34  < 50
+//                                                     42  < 50
 // Hikari's default is 10 per replica, which alone would exceed the
 // server at three replicas of one service. SPRING_DATASOURCE_HIKARI_*
 // is Spring's relaxed binding of the property; no code change.
@@ -234,6 +235,7 @@ module gateway 'modules/container-app.bicep' = {
       { name: 'IDENTITY_SERVICE_URI', value: internalUrlIn('ca-identity-service', envDomain) }
       { name: 'TEMPLATE_SERVICE_URI', value: internalUrlIn('ca-template-service', envDomain) }
       { name: 'INTEGRATION_SERVICE_URI', value: internalUrlIn('ca-integration-service', envDomain) }
+      { name: 'PRODUCTION_SERVICE_URI', value: internalUrlIn('ca-production-service', envDomain) }
       { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
     ])
   }
@@ -358,6 +360,32 @@ module integration 'modules/container-app.bicep' = {
   }
 }
 
+// E11, Sprint 25: the field production registers (vehicles, drivers,
+// stations, assignments). The office uses it from mc-templates' Registers
+// page; field checkers will sync against it from mc-field.
+module production 'modules/container-app.bicep' = {
+  name: 'ca-production-service'
+  params: {
+    name: 'ca-production-service'
+    location: location
+    environmentId: containerEnv.outputs.id
+    identityId: identity.id
+    registryServer: acr
+    image: '${acr}/mc-production-service:${imageTag}'
+    port: 8086
+    minReplicas: warmReplicas
+    maxReplicas: 2
+    envVars: concat(commonEnv, [
+      { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'production_db') }
+      { name: 'DB_USER', value: 'production_svc' }
+      { name: 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE', value: '4' }
+    ])
+    secrets: [
+      { name: 'db-password', envName: 'DB_PASSWORD', keyVaultUrl: '${secretUrl}pg-production-svc-password' }
+    ]
+  }
+}
+
 // ---- jobs: migrate, then deploy ----------------------------------------
 // The migration image is <service>-migrate: Flyway's own image with the
 // service's src/main/resources/db/migration copied in, built and pushed
@@ -369,6 +397,7 @@ var migrations = [
   { service: 'milestone', db: 'milestone_db', user: 'milestone_svc', image: 'mc-milestone-service-migrate' }
   { service: 'identity', db: 'identity_db', user: 'identity_svc', image: 'mc-identity-service-migrate' }
   { service: 'template', db: 'template_db', user: 'template_svc', image: 'mc-template-service-migrate' }
+  { service: 'production', db: 'production_db', user: 'production_svc', image: 'mc-production-service-migrate' }
 ]
 
 module migrate 'modules/job.bicep' = [for m in migrations: {
@@ -435,6 +464,7 @@ EOSQL
 ensure milestone_svc milestone_db "$MILESTONE_SVC_PASSWORD"
 ensure identity_svc  identity_db  "$IDENTITY_SVC_PASSWORD"
 ensure template_svc  template_db  "$TEMPLATE_SVC_PASSWORD"
+ensure production_svc production_db "$PRODUCTION_SVC_PASSWORD"
 echo "bootstrap complete"
 '''
 
@@ -458,6 +488,7 @@ module bootstrapDb 'modules/job.bicep' = {
       { name: 'pg-milestone-svc-password', envName: 'MILESTONE_SVC_PASSWORD', keyVaultUrl: '${secretUrl}pg-milestone-svc-password' }
       { name: 'pg-identity-svc-password', envName: 'IDENTITY_SVC_PASSWORD', keyVaultUrl: '${secretUrl}pg-identity-svc-password' }
       { name: 'pg-template-svc-password', envName: 'TEMPLATE_SVC_PASSWORD', keyVaultUrl: '${secretUrl}pg-template-svc-password' }
+      { name: 'pg-production-svc-password', envName: 'PRODUCTION_SVC_PASSWORD', keyVaultUrl: '${secretUrl}pg-production-svc-password' }
     ]
     timeoutSeconds: 300
   }
@@ -513,6 +544,7 @@ module alerts 'modules/alerts.bicep' = {
       { name: identitySvc.outputs.name, id: identitySvc.outputs.id }
       { name: template.outputs.name, id: template.outputs.id }
       { name: integration.outputs.name, id: integration.outputs.id }
+      { name: production.outputs.name, id: production.outputs.id }
     ]
   }
 }
@@ -534,5 +566,6 @@ output firstRunOrder array = [
   'az containerapp job start -n job-migrate-milestone'
   'az containerapp job start -n job-migrate-identity'
   'az containerapp job start -n job-migrate-template'
-  'the five services restart on their own until the schema exists'
+  'az containerapp job start -n job-migrate-production'
+  'the six services restart on their own until the schema exists'
 ]

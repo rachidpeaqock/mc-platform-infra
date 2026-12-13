@@ -95,4 +95,5 @@ output secretsToCreate array = [
   'pg-milestone-svc-password'
   'pg-identity-svc-password'
   'pg-template-svc-password'
+  'pg-production-svc-password'
 ]

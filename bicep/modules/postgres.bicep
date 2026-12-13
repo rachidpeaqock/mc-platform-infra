@@ -38,6 +38,7 @@ param databases array = [
   'milestone_db'
   'identity_db'
   'template_db'
+  'production_db'
 ]
 
 var isProd = env == 'prod'
