@@ -1,7 +1,8 @@
 # Field identity: how site checkers sign in (MC-1104)
 
-**Status: proposed, 2026-12-13.** This needs the owner's decision and one hands-on check in the
-Entra admin centre (§6). Nothing here has been changed in Azure.
+**Status: decided 2026-12-13** by the owner: A for personal phones, C for shared devices, not B
+(§5). Part of the §6 check is done (§6); the rest needs a phone and a test e-mail address.
+Nothing has been changed in Azure or Entra.
 
 Context: [field-production-study.md](./field-production-study.md) D9, [tenancy.md](./tenancy.md),
 [azure-deployment-plan.md §7](./azure-deployment-plan.md#7-auth--roles).
@@ -115,7 +116,7 @@ The device signs in, not the person. The person identifies themselves on the dev
 | Platform work | Invitation tooling only | Issuer map in the gateway and every service the field app calls, tests | Device role, PIN, shift session |
 | Works with no e-mail address | No | No | ✅ |
 
-## 5. Decision (proposed)
+## 5. Decision (taken 2026-12-13)
 
 **A for personal phones, C for shared devices. Not B.**
 
@@ -143,19 +144,33 @@ person with the Global Administrator or Guest Inviter role:
 If step 3 shows a different issuer, the decision is wrong and this document is reopened before
 any code is written.
 
+**Checked from the development machine, 2026-12-13** (read-only, with the owner's Azure CLI
+sign-in, which now works):
+
+| What | Result |
+|---|---|
+| The API registration has a `FIELD` app role for users | ✅ enabled |
+| Who may invite guests (`authorizationPolicy.allowInvitesFrom`) | ✅ `everyone`: any member can invite, so MC-1104a's service identity will need only the Guest Inviter role |
+| mc-field signs in against the tenant-specific authority | ✅ `login.microsoftonline.com/<tenant id>` in `msal-access-token.ts`, which is what a guest needs |
+| production-service is deployed and `/me/stations` reachable through the gateway | ✅ since 2026-12-13 |
+| E-mail one-time passcode enabled (step 1) | ⬜ Graph answered 403: the Azure CLI's token lacks `Policy.Read.All`. Read it in the portal |
+| Invite, redeem on a phone, decode the token (steps 2–3) | ⬜ needs a test address the owner controls and a phone |
+
+Steps 1–3 stay with the owner. Step 4 can be run from this machine once a guest token exists.
+
 ## 7. The work this creates
 
 | Story | What | Points | Sprint |
 |---|---|---|---|
 | MC-1104a | Invite checkers in bulk: the office uploads names and e-mail addresses, identity-service calls Graph `POST /invitations` and adds each guest to the "Field checkers" group, and reports who redeemed | 3 | 26 |
 | MC-1104b | Shared-device mode: `FIELD_DEVICE` role, people and PIN hashes in production-service, the shift session, tickets carrying device and person, lockout and reset | 5 | 27 |
-| MC-1104c | tenancy.md §6: the trigger is a second contractor; a sentence and the reason | — | with the decision |
+| MC-1104c | tenancy.md §6: the trigger is a second contractor; a sentence and the reason | — | ✅ done with the decision |
 
 ⚠️ **These are new points: E11 goes from 140 to 148.** The plan counted the spike, not what
 it would find. Sprint 26 would carry 24 points and Sprint 27 would carry 23, both above the
 recent 20–21. The pilot gate at the end of Sprint 28 needs both stories: weighbridges cannot
 record without C. So if those two sprints cannot take the load, something else moves, not these.
-The sprint plan is updated when the decision is taken, not before.
+The sprint plan carries both since the decision (2026-12-13).
 
 ## 8. What this does not change
 

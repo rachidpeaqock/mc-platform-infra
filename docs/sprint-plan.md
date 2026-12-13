@@ -61,9 +61,9 @@
 | **E8** | AI service | 18–20 | 55 | Reason suggestion, narratives, NL query |
 | **E9** | Integration (Camel) | 21–22 | 40 | P6 in and out |
 | **E10** | Production hardening | 23–24 | 35 | Backups, alerts, load tested, runbook |
-| **E11** | Field production log *(added 2026-12-13)* | 25–31 | 140 | A contractor can retire its Google Forms: trucks, quantities, reconciliation, live reports, cost from tickets, in French and Arabic |
+| **E11** | Field production log *(added 2026-12-13)* | 25–31 | 148 | A contractor can retire its Google Forms: trucks, quantities, reconciliation, live reports, cost from tickets, in French and Arabic |
 
-**≈ 481 points ≈ 24 sprints** for E0–E10; **E11 adds 140 points ≈ 7 sprints.** The first genuinely valuable release is the end of **Sprint 9**; the first release a *site* would choose over a spreadsheet is the end of **Sprint 28** (E11 pilot gate).
+**≈ 481 points ≈ 24 sprints** for E0–E10; **E11 adds 148 points ≈ 7 sprints.** The first genuinely valuable release is the end of **Sprint 9**; the first release a *site* would choose over a spreadsheet is the end of **Sprint 28** (E11 pilot gate).
 
 ---
 
@@ -1642,7 +1642,7 @@ how the forms would win.
 | **MC-1101** | As **P6**, `production-service` exists: repo, own database and login (no cross-database grants), CI through `java-service.yml`, gateway route with an `azure`-profile routing test (the Sprint 24 lesson), contract **production 1.0.0** published from the first commit. ⚠️ A new Container App **changes the bill** — scale-to-zero for the API, and the matcher (S29) decides whether it needs a replica or a Container Apps job; **deploy only with the owner's go-ahead** | 5 | ✅ **Deployed 2026-12-13** (owner's go-ahead) — `mc-production-service` (private repo), `production_db` + `production_svc` in `init/` and compose (port 8086), CI green, contract 1.0.0 pinned (17 paths), gateway route in both profiles with tests. In Azure: `ca-production-service` (scale to zero, like every dev app), `production_db` on the shared server, `pg-production-svc-password` in the vault, `job-migrate-production`, the gateway's `PRODUCTION_SERVICE_URI`, a restart alert; CI now migrates and deploys on every push to main. Checked through the gateway with a real token: vehicles, drivers, stations → 200. First call after idle is a 504 while the JVM starts (the known cold-start cost of `warmReplicas = 0`) |
 | **MC-1102** | As **P5**, registers for stations, suppliers, products (with unit, window, tolerance), vehicles (capacity, payload, tare, owned/rented, owner), machines, drivers; `GET ?changedSince=` for phone deltas; aliases with the normalisation rule (D5). *AC:* the study's 624 plate spellings fold to the same 466 under the rule, as a unit test over synthetic plates — **no real plate in the repo** | 5 | ✅ **Done** — six typed registers, PUT create-or-return, field proposals stored provisional (auto-merged when they spell a known entry), merge with alias, `/resolve`, `changedSince`. The rule measured on the workbook outside the repo: 624 spellings → 466 under the study's rule → **448** under `Normaliser.plate`, which also reads a plate with and without its fleet suffix as one truck. That run found 3 fleet-only spellings (`/RM12`) the service would have refused; fixed |
 | **MC-1103** | As **P5**, a **Registers** area in mc-templates: list, edit, confirm provisional entries, merge with alias, print QR stickers for vehicles. Browser-verified against a stub | 5 | 🔄 **Done bar the stickers** — `/registers` in mc-templates, deployed: six registers in dense tables, in use / to confirm / merged / inactive, confirm in one click (a refusal shown on its row), edit and create in a sheet, merge restricted to live entries of the same register and project. `npm run verify` 129 passed, 16 of them new. **QR stickers not done**: they need a QR encoder, a new dependency to choose; carried to Sprint 26. Until production-service is deployed, the deployed page says the service is not answering |
-| **MC-1104** | **Spike, time-boxed 3 days.** As **P7**, I can sign in without being in the contractor's directory. Evaluate Entra External ID (e-mail one-time code) and a shared-device mode (device identity + person + PIN). Output: `docs/field-identity.md` with the decision, what [tenancy.md](./tenancy.md)'s trigger now requires, and the cost. **This is the first customer that meets tenancy's trigger** | 3 | 🔄 **Written, decision pending** — [field-identity.md](./field-identity.md) proposes B2B guests with e-mail codes plus a shared-device mode, **not** a separate External ID tenant: the checkers work for the same contractor, so they are not a second tenant and no issuer is widened. Needs the owner's decision and a 30-minute check in the Entra admin centre (§6). Adds 8 points (MC-1104a/b) to E11 |
+| **MC-1104** | **Spike, time-boxed 3 days.** As **P7**, I can sign in without being in the contractor's directory. Evaluate Entra External ID (e-mail one-time code) and a shared-device mode (device identity + person + PIN). Output: `docs/field-identity.md` with the decision, what [tenancy.md](./tenancy.md)'s trigger now requires, and the cost. **This is the first customer that meets tenancy's trigger** | 3 | ✅ **Decided 2026-12-13** — [field-identity.md](./field-identity.md): B2B guests with e-mail codes for personal phones, a shared-device mode for weighbridges, **not** a separate External ID tenant. The checkers work for the same contractor, so they are not a second tenant and no issuer is widened; [tenancy.md](./tenancy.md) §6 now says so (MC-1104c). Read-only checks done (FIELD role, invite policy, mc-field's authority); the e-mail code setting and one real guest sign-in on a phone remain with the owner (§6). Adds MC-1104a (S26) and MC-1104b (S27): **+8 points** |
 | **MC-1105** | As **P2**, I assign checkers to stations; production-service refuses a ticket at a station the caller is not assigned to (D9). Its own table, its own check — **not** `user_project_role` | 2 | ✅ **Done, the refusal lands with tickets** — `station_assignment`, assign/unassign (idempotent, following merges), `GET /me/stations`, and `isAssigned` for the ticket check. There is no ticket to refuse until MC-1111, which calls it |
 
 **Sprint total: 20.**
@@ -1655,8 +1655,9 @@ how the forms would win.
 | **MC-1112** | As **P7**, a **Trucks** tab in Field: *Repeat last* in one tap, record a truck in ≤ 6 (scan / recent / search / + new provisional vehicle offline), product defaulted from the vehicle, quantity defaulted to capacity, today's count and list with sent/waiting state. Registers cached and delta-synced | 8 | ⬜ |
 | **MC-1113** | As **P7**, the outbox keeps **every** queued ticket (a second lane beside Sprint 11's one-update-per-milestone lane), in order, across app restarts. Harness: offline → 20 tickets → reconnect → 20 rows, and a forced lost-response replay → still 20 | 3 | ⬜ |
 | **MC-1114** | As **P9**, a delivery note can be required per supplier × kind, and its photo travels with the ticket through the evidence path (MC-424). *AC:* a required note left blank cannot be sent; a photo taken offline arrives after the ticket without blocking it | 2 | ⬜ |
+| **MC-1104a** | As **P2**, I invite checkers in bulk: upload names and e-mail addresses, identity-service calls Graph `POST /invitations` and adds each guest to the "Field checkers" group (FIELD role), and I see who has redeemed. *Before it starts:* the §6 guest sign-in on a phone has passed ([field-identity.md](./field-identity.md)) | 3 | ⬜ |
 
-**Sprint total: 21.**
+**Sprint total: 24.** ⚠️ Above the recent 20–21: MC-1104a came out of the MC-1104 spike. The pilot gate needs it, so if the sprint can't carry it, MC-1114 moves.
 
 ## Sprint 27 — French and Arabic
 
@@ -1666,8 +1667,9 @@ how the forms would win.
 | **MC-1122** | As **P7** reading Arabic, screens mirror correctly: `dir="rtl"`, the design system and Field moved to logical CSS properties, IBM Plex Sans Arabic beside Archivo. *AC:* screenshots of every Field screen in `ar` with no clipped or mirrored-wrong element; numbers and plates stay left-to-right | 5 | ⬜ |
 | **MC-1123** | As **P7**, Field fully in fr / ar / en; server problem details carry a stable `code` the client translates. ⚠️ **A native Arabic reader reviews every string before Sprint 28's gate** — machine translation is a draft | 3 | ⬜ |
 | **MC-1124** | As **P2/P5**, Dashboards, Templates and the launcher in fr / ar / en | 5 | ⬜ |
+| **MC-1104b** | As **P7** at a weighbridge, the shared phone signs in as the device (`FIELD_DEVICE` role) and I open a shift with my name and PIN; every ticket records both. PIN hashes (Argon2id) stay in production-service, five misses lock me on that device until the office resets it, and a shift opened offline marks me *unverified* without stopping recording ([field-identity.md](./field-identity.md) option C) | 5 | ⬜ |
 
-**Sprint total: 18.**
+**Sprint total: 23.** ⚠️ Above the recent 20–21, for the same reason as Sprint 26. Weighbridges cannot record at the pilot without it; if something moves, it is MC-1124.
 
 ## Sprint 28 — Live, reported, installable · **pilot gate**
 
@@ -1720,7 +1722,7 @@ formality: **the forms are the baseline the platform has to beat, on the same tr
 
 **Sprint total: 19.**
 
-**E11 total: 140 points** (20 + 21 + 18 + 20 + 21 + 21 + 19). Done when §4's acceptance table in the study holds for the imported
+**E11 total: 148 points** (20 + 24 + 23 + 20 + 21 + 21 + 19): 140 as planned, plus the 8 the MC-1104 decision added (2026-12-13). Done when §4's acceptance table in the study holds for the imported
 history *and* for a live week on site.
 
 ---
@@ -1738,7 +1740,7 @@ history *and* for a live week on site.
 | **A second consumer needs a core change to be onboarded** | 10, rehearsed for 17 | Sprint 10 is the dry run for MC-701. Anything Field needs that `mc-dashboards` did not is a seam that was missing; `?owner=` is the first one found |
 | AI built before data exists | 18 | Epic ordering; needs ~6 months of real captures |
 | Token spend unmonitored | 19–20 | Cost metrics ship *with* the first feature, not after |
-| **Field users outside the directory** *(E11)* | 25, blocks 28 | MC-1104 spike written: B2B guests plus shared devices, so tenancy's trigger is not met after all (same contractor, same tenant); the risk shrinks to the 30-minute admin check and 8 points of work. If guest sign-in cannot be proven in time, the pilot waits — a shared login would put one name on every ticket and make every statement unattributable |
+| **Field users outside the directory** *(E11)* | 25, blocks 28 | MC-1104 decided 2026-12-13: B2B guests plus shared devices, so tenancy's trigger is not met (same contractor, same tenant). The risk is now one guest sign-in on a phone (field-identity.md §6) and 8 points of work in Sprints 26–27. If guest sign-in cannot be proven in time, the pilot waits — a shared login would put one name on every ticket and make every statement unattributable |
 | **First real device run lands in a pilot** *(E11)* | 28 | MC-1131 is in the pilot sprint on purpose, with the parallel week as the safety net. Expect it to find what eight sprints of desktop Chromium could not |
 | **A second owner for "spent"** *(E11)* | 30 | D11: one source per figure per project; the form shows which. A test asserts the typed field is refused for a project with price lists |
 | **Real customer data in the repo** *(E11)* | 25–31 | The studied workbook holds names, e-mails and plates. Tests use synthetic data shaped like it; the import acceptance (MC-1163) runs locally only |

@@ -1,7 +1,7 @@
 # Tenancy — the decision, and why it is not a migration
 
-**Status:** decided 2026-09-16 · **Trigger for implementation:** the first customer whose people
-are not in the current Entra tenant · **Supersedes** the open item in
+**Status:** decided 2026-09-16 · **Trigger for implementation:** the first *second contractor*
+(§6, clarified 2026-12-13) · **Supersedes** the open item in
 [`platform-architecture.md` §0b](./platform-architecture.md#0b-three-gaps-worth-naming-rather-than-discovering)
 
 ---
@@ -116,6 +116,11 @@ the trigger, and it is guarded below.
 **Trigger: the first customer whose people are not in the current Entra tenant.** Not a
 sprint number. The same rule that parked MC-214, MC-501 and MC-502, applied to the item that
 looked most like it needed doing early.
+
+**Clarified 2026-12-13 (MC-1104):** "customer" means a *second contractor*, a new tenant in §1's
+sense. People who work for the current contractor but are not in its directory, such as E11's
+site checkers, come in as B2B guests under §2: same `tid`, same issuer, nothing here fires.
+[field-identity.md](./field-identity.md) has the reasoning.
 
 When it fires, in order:
 
