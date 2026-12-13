@@ -10,6 +10,7 @@
 #   identity-service   who the people are (names for actor ids)
 #   template-service   the planner's library of reusable hierarchies
 #   integration-service P6 and other formats, read into the platform's shapes
+#   production-service what is loaded, delivered and weighed on site (E11)
 #   postgres           one database per service (see init/)
 #   kafka              the event backbone (Event Hubs speaks this protocol)
 #   kafka-ui           browse topics and messages while developing
@@ -285,6 +286,49 @@ services:
     depends_on:
       discovery-server:
         condition: service_healthy
+
+  # E11, Sprint 25: production tracking from the field. Its own database,
+  # its own login, its own migrate job — the same three as every service.
+  migrate-production:
+    image: flyway/flyway:11
+    profiles: [migrate]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../mc-production-service/src/main/resources/db/migration:/flyway/sql/migration:ro
+    command: >
+      -url=jdbc:postgresql://postgres:5432/production_db
+      -user=production_svc
+      -password=production_svc
+      -locations=filesystem:/flyway/sql/migration
+      -connectRetries=10
+      migrate
+
+  production-service:
+    image: ghcr.io/rachidpeaqock/mc-production-service:main
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      EUREKA_URI: http://discovery-server:8761/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/production_db
+      DB_USER: production_svc
+      DB_PASSWORD: production_svc
+    depends_on:
+      postgres:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    # Does not migrate its own database. First run:
+    #
+    #   docker compose --profile migrate run --rm migrate-production
+    #
+    # ⚠️ A postgres volume created before this service existed has no
+    # production_db: init/ runs only on an empty volume. Create it by hand
+    # (the four statements for production_db in init/01-databases.sql), or
+    # drop the volume if nothing in it matters.
+    restart: on-failure:5
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest

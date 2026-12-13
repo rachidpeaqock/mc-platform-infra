@@ -395,6 +395,7 @@ The design system becomes a shared dependency of four repos, which is where micr
 | **template-service** | `template` `template_row` | Genuinely separate lifecycle; planners use it in bursts, no shared invariant with milestones | 0 (scale to zero) |
 | **identity-service** | `app_user` — ⚠️ **not** `user_project_role`, see below | Read-mostly, changes rarely | 0 |
 | *later* **integration-service** | `integration_run` `external_ref` | Camel 4.20, external cadence, batch-shaped | 0 (cron job) |
+| *planned (E11)* **production-service** | `ticket` `ticket_match` `production_exception` registers (`station` `supplier` `product` `vehicle` `machine` `driver` `register_alias`) `station_assignment` `price_list` `boq_line` `quantity_trigger` `outbox` | Append-only, bursty field quantities with background matching; nothing in it needs §7's transaction. Reads project ids from the published API, never the milestone database. See [field-production-study.md](./field-production-study.md) | 0 for the API; the matcher decides (S29) |
 
 ✅ **`identity-service` was built on 2026-09-07**, out of epic order (E7 was Sprint 17),
 because it was the only thing standing between the platform and showing a person's name

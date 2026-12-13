@@ -38,6 +38,9 @@
 | **P4** | **Planner** | Sets up projects from templates, owns the hierarchy | Templates |
 | **P5** | **Admin** | Manages users, roles, reason codes, work calendars | Templates / admin views |
 | **P6** | **Platform consumer** | A developer building a *new* app or integration on this system | The API + event stream |
+| **P7** | **Site checker** *(added 2026-12-13, E11)* | Stands at a gate, stockpile or hopper and records every truck, all day, often on a shared phone, in French or Arabic. Usually not in the company directory | Field → Trucks |
+| **P8** | **Weighbridge operator** *(E11)* | Weighs every truck leaving a plant or quarry: gross, tare, net, delivery note | Field → weighbridge mode |
+| **P9** | **Works accountant** *(E11)* | Pays suppliers and truck owners from statements; closes reconciliation exceptions | Dashboards → Reports, Exceptions |
 
 **P6 is the persona that makes this a platform.** If no story is ever written for them, this is an app with three views ([architecture §0](./platform-architecture.md#0-design-stance--this-is-a-platform-not-an-app)).
 
@@ -58,8 +61,9 @@
 | **E8** | AI service | 18–20 | 55 | Reason suggestion, narratives, NL query |
 | **E9** | Integration (Camel) | 21–22 | 40 | P6 in and out |
 | **E10** | Production hardening | 23–24 | 35 | Backups, alerts, load tested, runbook |
+| **E11** | Field production log *(added 2026-12-13)* | 25–31 | 140 | A contractor can retire its Google Forms: trucks, quantities, reconciliation, live reports, cost from tickets, in French and Arabic |
 
-**≈ 481 points ≈ 24 sprints.** The first genuinely valuable release is the end of **Sprint 9**.
+**≈ 481 points ≈ 24 sprints** for E0–E10; **E11 adds 140 points ≈ 7 sprints.** The first genuinely valuable release is the end of **Sprint 9**; the first release a *site* would choose over a spreadsheet is the end of **Sprint 28** (E11 pilot gate).
 
 ---
 
@@ -1610,6 +1614,117 @@ authorization authority is the unbuilt half, and it is the half that needs the s
 
 ---
 
+# Epic E11 — Field production log · Sprints 25–31
+
+*Added 2026-12-13.* **Study, requirements (R-x.y) and design decisions (D1–D12):
+[`field-production-study.md`](./field-production-study.md).** Read that first; this section is
+the order of work.
+
+**Goal:** a contractor that runs its sites on Google Forms — every truck, every load, every
+weighbridge ticket typed into a form, the daily report built from pivot tables — retires the forms
+and runs on Driftpilot. Measured against its own six months of data: ~40,000 movements, 624
+spellings for 466 trucks, ~5,300 double submissions, 35 % of delivery notes usable, 30 % of
+asphalt loads unreconciled and unnoticed.
+
+**Why it is an epic of its own and not a feature of E4.** Field so far moves *dates*. This moves
+*quantities*, all day, by people who are not in the directory, in two languages Driftpilot does not
+speak, and it makes a second record (the plant's) that must agree with the first (the site's).
+Every one of those is a new seam.
+
+**Sequencing rule: nothing reaches a site before Sprint 28's gate.** Capture (S26) without language
+(S27) and a phone that can actually install the app (MC-1131) would be a demo on a laptop, which is
+how the forms would win.
+
+## Sprint 25 — The service and its registers
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1101** | As **P6**, `production-service` exists: repo, own database and login (no cross-database grants), CI through `java-service.yml`, gateway route with an `azure`-profile routing test (the Sprint 24 lesson), contract **production 1.0.0** published from the first commit. ⚠️ A new Container App **changes the bill** — scale-to-zero for the API, and the matcher (S29) decides whether it needs a replica or a Container Apps job; **deploy only with the owner's go-ahead** | 5 | ⬜ |
+| **MC-1102** | As **P5**, registers for stations, suppliers, products (with unit, window, tolerance), vehicles (capacity, payload, tare, owned/rented, owner), machines, drivers; `GET ?changedSince=` for phone deltas; aliases with the normalisation rule (D5). *AC:* the study's 624 plate spellings fold to the same 466 under the rule, as a unit test over synthetic plates — **no real plate in the repo** | 5 | ⬜ |
+| **MC-1103** | As **P5**, a **Registers** area in mc-templates: list, edit, confirm provisional entries, merge with alias, print QR stickers for vehicles. Browser-verified against a stub | 5 | ⬜ |
+| **MC-1104** | **Spike, time-boxed 3 days.** As **P7**, I can sign in without being in the contractor's directory. Evaluate Entra External ID (e-mail one-time code) and a shared-device mode (device identity + person + PIN). Output: `docs/field-identity.md` with the decision, what [tenancy.md](./tenancy.md)'s trigger now requires, and the cost. **This is the first customer that meets tenancy's trigger** | 3 | ⬜ |
+| **MC-1105** | As **P2**, I assign checkers to stations; production-service refuses a ticket at a station the caller is not assigned to (D9). Its own table, its own check — **not** `user_project_role` | 2 | ⬜ |
+
+**Sprint total: 20.**
+
+## Sprint 26 — Capture
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1111** | As **P7**, a ticket is stored once however many times it is sent: `PUT /tickets/{client-id}` create-or-return (D3); immutable after insert except a single void (trigger, the V3 pattern); kilograms as integers and `net_kg` generated (D4); capacity check with override note; on write, open `POSSIBLE_DUPLICATE`, `DUPLICATE_NOTE`, `OUT_OF_RANGE` exceptions — **never refuse a field ticket for these**. *AC:* replaying the same body 5× yields one row and five 2xx; two genuine trucks 2 min apart yield two rows and one flag | 8 | ⬜ |
+| **MC-1112** | As **P7**, a **Trucks** tab in Field: *Repeat last* in one tap, record a truck in ≤ 6 (scan / recent / search / + new provisional vehicle offline), product defaulted from the vehicle, quantity defaulted to capacity, today's count and list with sent/waiting state. Registers cached and delta-synced | 8 | ⬜ |
+| **MC-1113** | As **P7**, the outbox keeps **every** queued ticket (a second lane beside Sprint 11's one-update-per-milestone lane), in order, across app restarts. Harness: offline → 20 tickets → reconnect → 20 rows, and a forced lost-response replay → still 20 | 3 | ⬜ |
+| **MC-1114** | As **P9**, a delivery note can be required per supplier × kind, and its photo travels with the ticket through the evidence path (MC-424). *AC:* a required note left blank cannot be sent; a photo taken offline arrives after the ticket without blocking it | 2 | ⬜ |
+
+**Sprint total: 21.**
+
+## Sprint 27 — French and Arabic
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1121** | As **P7**, I pick my language and every app follows at runtime: `McI18n` in the design system (signals, JSON catalogues), chosen per user, kept on the device, a picker in the side nav and the Field header (D8) | 5 | ⬜ |
+| **MC-1122** | As **P7** reading Arabic, screens mirror correctly: `dir="rtl"`, the design system and Field moved to logical CSS properties, IBM Plex Sans Arabic beside Archivo. *AC:* screenshots of every Field screen in `ar` with no clipped or mirrored-wrong element; numbers and plates stay left-to-right | 5 | ⬜ |
+| **MC-1123** | As **P7**, Field fully in fr / ar / en; server problem details carry a stable `code` the client translates. ⚠️ **A native Arabic reader reviews every string before Sprint 28's gate** — machine translation is a draft | 3 | ⬜ |
+| **MC-1124** | As **P2/P5**, Dashboards, Templates and the launcher in fr / ar / en | 5 | ⬜ |
+
+**Sprint total: 18.**
+
+## Sprint 28 — Live, reported, installable · **pilot gate**
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1131** | As **P7**, I install Field from a link my supervisor sends: a **signed Android release** and a distribution channel (managed Google Play or MDM), decided and working. ⚠️ Retires part of the E4 standing risk the hard way — the first real device run happens here, and the plan assumes it finds defects | 5 | ⬜ |
+| **MC-1132** | As **P2**, the project's **Production** tab shows a Today board — trips and quantity per station, product and hour — moving within 5 s of a ticket: production-service outbox → Web PubSub `project-<id>` (D7, the V13 pattern) | 5 | ⬜ |
+| **MC-1133** | As **P9**, daily site report, supplier statement and rental statement (per truck owner, per trip), on screen and as **Excel**; voided tickets shown struck through, never missing (D2) | 8 | ⬜ |
+| **MC-1134** | As **P1**, the portfolio shows today's trips and open exceptions per project | 2 | ⬜ |
+
+**Sprint total: 20.**
+
+**Pilot gate (end of Sprint 28).** One site, one week, forms kept in parallel. Go only if: no ticket
+lost or doubled against the paper count; Arabic reviewed; the app installed on the site's own phones;
+the checkers' sign-in works without anyone from the office. The parallel week is the test, not a
+formality: **the forms are the baseline the platform has to beat, on the same trucks.**
+
+## Sprint 29 — Reconciliation
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1141** | As **P8**, weighbridge mode in Field: vehicle → product → gross, tare from the register (editable), net computed by the server; DISPATCH and RECEIPT kinds | 3 | ⬜ |
+| **MC-1142** | As **P9**, the matcher pairs DISPATCH and RECEIPT by note, then by vehicle + product + window, flags quantity outside tolerance, and opens `UNRECEIVED` / `UNDISPATCHED` when a window passes (D6). ShedLock (V5 pattern) so two replicas never match twice. *AC:* tests for each shape the study found — weighed-not-received, received-not-weighed, kg-vs-t mismatch, two loads of the same truck in one window | 8 | ⬜ |
+| **MC-1143** | As **P9**, an **Exceptions** queue: filter, resolve with a reason from the served catalogue, pair manually or undo a match; every action attributed | 5 | ⬜ |
+| **MC-1144** | As **P2**, new exceptions reach the bell; the reason catalogue is served by the service, never listed in a client (the MC-344 rule) | 3 | ⬜ |
+| **MC-1145** | As **P1**, the reconciliation rate per day on the project screen — the number that was 70 % and invisible | 2 | ⬜ |
+
+**Sprint total: 21.**
+
+## Sprint 30 — Quantities become cost and progress
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1151** | As **P9**, price lists per supplier × product (× project), per unit or per trip, with validity dates that cannot overlap (exclusion constraint); edited in Templates | 5 | ⬜ |
+| **MC-1152** | As **P2**, actual cost from priced tickets; the Cost tab shows *spent — from tickets* and the cost form shows that field read-only for such projects (D11). Unpriced tickets are counted and shown, never valued at zero silently | 5 | ⬜ |
+| **MC-1153** | As **P4**, a bill of quantities per work package; the project screen shows placed ÷ planned per line | 5 | ⬜ |
+| **MC-1154** | As **P3**, when a tied quantity is reached I am **asked** to confirm the milestone's completion; confirming calls the existing real-date endpoint as me (D12) | 3 | ⬜ |
+| **MC-1155** | As **P1**, earned value by quantity where a BoQ exists; the equal-weight CPI note is shown only for projects without one | 3 | ⬜ |
+
+**Sprint total: 21.**
+
+## Sprint 31 — Fuel, machines, and the history
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1161** | As **P7**, FUEL tickets: litres, machine or truck, meter reading (hours or km) | 3 | ⬜ |
+| **MC-1162** | As **P2**, machine use per day: loads per loader from tickets, hours from meters, fuel per m³ moved | 5 | ⬜ |
+| **MC-1163** | As **P5**, import a Google Forms export: preview every alias resolved, every provisional entry it would create, every row it cannot place; then commit as tickets. *AC:* run locally against the studied workbook and reproduce §4's baseline table; **the workbook and its output never enter a repository or CI** | 8 | ⬜ |
+| **MC-1164** | As **P9**, SALE tickets and a sales statement per buyer. **Sequenced last and droppable**: if the customer's ERP already invoices quarry sales, this is not Driftpilot's job | 3 | ⬜ |
+
+**Sprint total: 19.**
+
+**E11 total: 140 points** (20 + 21 + 18 + 20 + 21 + 21 + 19). Done when §4's acceptance table in the study holds for the imported
+history *and* for a live week on site.
+
+---
+
 ## Cross-sprint risks
 
 | Risk | Sprint it hits | Mitigation |
@@ -1623,6 +1738,10 @@ authorization authority is the unbuilt half, and it is the half that needs the s
 | **A second consumer needs a core change to be onboarded** | 10, rehearsed for 17 | Sprint 10 is the dry run for MC-701. Anything Field needs that `mc-dashboards` did not is a seam that was missing; `?owner=` is the first one found |
 | AI built before data exists | 18 | Epic ordering; needs ~6 months of real captures |
 | Token spend unmonitored | 19–20 | Cost metrics ship *with* the first feature, not after |
+| **Field users outside the directory** *(E11)* | 25, blocks 28 | MC-1104 spike first; tenancy's trigger is met by this customer. If External ID cannot be stood up in time, the pilot waits — a shared login would put one name on every ticket and make every statement unattributable |
+| **First real device run lands in a pilot** *(E11)* | 28 | MC-1131 is in the pilot sprint on purpose, with the parallel week as the safety net. Expect it to find what eight sprints of desktop Chromium could not |
+| **A second owner for "spent"** *(E11)* | 30 | D11: one source per figure per project; the form shows which. A test asserts the typed field is refused for a project with price lists |
+| **Real customer data in the repo** *(E11)* | 25–31 | The studied workbook holds names, e-mails and plates. Tests use synthetic data shaped like it; the import acceptance (MC-1163) runs locally only |
 
 ---
 
