@@ -1689,17 +1689,44 @@ The owner's ask: a milestone had no link to the register data; we need what each
 
 | ID | Story | Pts | Status |
 |---|---|---|---|
-| **MC-1131** | As **P7**, I install Field from a link my supervisor sends: a **signed Android release** and a distribution channel (managed Google Play or MDM), decided and working. ⚠️ Retires part of the E4 standing risk the hard way — the first real device run happens here, and the plan assumes it finds defects | 5 | ⬜ |
-| **MC-1132** | As **P2**, the project's **Production** tab shows a Today board — trips and quantity per station, product and hour — moving within 5 s of a ticket: production-service outbox → Web PubSub `project-<id>` (D7, the V13 pattern) | 5 | ⬜ |
-| **MC-1133** | As **P9**, daily site report, supplier statement and rental statement (per truck owner, per trip), on screen and as **Excel**; voided tickets shown struck through, never missing (D2) | 8 | ⬜ |
-| **MC-1134** | As **P1**, the portfolio shows today's trips and open exceptions per project | 2 | ⬜ |
+| **MC-1131** | As **P7**, I install Field from a link my supervisor sends: a **signed Android release** and a distribution channel (managed Google Play or MDM), decided and working. ⚠️ Retires part of the E4 standing risk the hard way — the first real device run happens here, and the plan assumes it finds defects | 5 | 🔶 **Built and released 2026-12-14; not yet on a phone.** [mc-field#21](https://github.com/rachidpeaqock/mc-field/pull/21): a `field-v<version>` tag builds an APK and an AAB signed with the upload key, apksigner verifies them, and a GitHub Release publishes them. The tag, `package.json` and `APP_VERSION` must agree. First release: [field-v0.1.0](https://github.com/rachidpeaqock/mc-field/releases/tag/field-v0.1.0), signer SHA-256 `3f9d…2b7c`. Distribution decided in [field-distribution.md](./field-distribution.md): the pilot sideloads the signed APK; the rollout goes to Google Play closed testing, then managed Play for shared phones. ⬜ **Owner:** back up the keystore off this machine, install on the site's phones (the first real device run), and open a Play developer account when the rollout is planned |
+| **MC-1132** | As **P2**, the project's **Production** tab shows a Today board — trips and quantity per station, product and hour — moving within 5 s of a ticket: production-service outbox → Web PubSub `project-<id>` (D7, the V13 pattern) | 5 | ✅ **Done, deployed 2026-12-14**: [mc-production-service#9](https://github.com/rachidpeaqock/mc-production-service/pull/9) (V6 outbox, written in the ticket's transaction; a relay drains it with `SKIP LOCKED` every 2 s to the `project-<id>` group that Dashboards already joins; contract 1.5.0, `GET /projects/{id}/day`, `/days`, `/report`), [mc-platform-infra#8](https://github.com/rachidpeaqock/mc-platform-infra/pull/8) (the realtime variables), [mc-dashboards#13](https://github.com/rachidpeaqock/mc-dashboards/pull/13) (Production tab: station × hour and product × hour heat grids, changed cells marked, a 20 s poll as the fallback). **Measured live:** the ticket is written in 325 ms and heard on the socket 1.5 s later; the first message after a new revision took 8.2 s while it warmed up |
+| **MC-1133** | As **P9**, daily site report, supplier statement and rental statement (per truck owner, per trip), on screen and as **Excel**; voided tickets shown struck through, never missing (D2) | 8 | ✅ **Done, deployed 2026-12-14**: the Reports tab in mc-dashboards#13 over production-service's `/report` (31 days at most, 20,000 rows at most). Voided rows are struck through and counted; fuel lines count no trip; rentals are grouped by truck owner, then by truck. The Excel file is written in the browser, with the strike style and right-to-left sheets in Arabic. Harness 177/177 |
+| **MC-1134** | As **P1**, the portfolio shows today's trips and open exceptions per project | 2 | ✅ **Done, deployed 2026-12-14**: mc-dashboards#13. A trips figure, a Today column and an "On site today" block, from `GET /days`. When production-service is down, the milestone portfolio still loads |
 
 **Sprint total: 20.**
+
+**Notes from building it:**
+
+- **The site clock is Postgres's, and nobody else's.** Day bounds, "today" and the hours of the board
+  come from the server (`Africa/Casablanca`, [mc-production-service#10](https://github.com/rachidpeaqock/mc-production-service/pull/10)).
+  The browser derives its offset from the bounds and never uses its own zone data. ⚠️ The sources
+  disagree about Morocco in December 2026: live Postgres and Edge say UTC+0; Node's tzdata 2025b
+  says UTC+1. Before the gate, the owner checks one ticket's printed time against the site's clock.
+- **CI can't deploy `platform.bicep` any more.** Its principal is Contributor and can't write role
+  assignments, so infra.yml fails. The three realtime variables were set on the container app by
+  hand (revision `ca-production-service--0000008`). The template and the live app agree, and a
+  future template change needs an owner with User Access Administrator, or a narrower role
+  assignment for CI.
+- **Synthetic rows left by the live relay check**, on the load-test project only: a deactivated
+  station and product, and two voided tickets with the reason "Live relay check, not a real load".
+- **No Azure cost change.** The Web PubSub instance already existed.
 
 **Pilot gate (end of Sprint 28).** One site, one week, forms kept in parallel. Go only if: no ticket
 lost or doubled against the paper count; Arabic reviewed; the app installed on the site's own phones;
 the checkers' sign-in works without anyone from the office. The parallel week is the test, not a
 formality: **the forms are the baseline the platform has to beat, on the same trucks.**
+
+✅ **Sprint 28's build work shipped 2026-12-14.** The gate itself is the owner's, and every
+condition is still open:
+
+| Gate condition | Ready on the platform side | Open, owner |
+|---|---|---|
+| No ticket lost or doubled against paper | Idempotent `PUT`, the outbox lane, the Today board and the daily report to count against the forms | The week itself, and the count |
+| Arabic reviewed | Every screen in `ar`, screenshotted | The native reader's review (MC-1123) |
+| Installed on the site's own phones | Signed release field-v0.1.0 | Sideloading it, and the first real device run (MC-1131) |
+| Checkers sign in unaided | Shared-phone shifts (MC-1104b). ⚠️ Bulk guest invitations (MC-1104a, Sprint 26) are **not built**; they wait on the field-identity §6 phone check | The §6 guest sign-in on a phone, one Entra account per shared phone, and a first sign-in on a phone |
+| Times match the site | Server-side site clock | Check one ticket's time against the site's clock (Morocco UTC+0 or UTC+1, see the notes above) |
 
 ## Sprint 29 — Reconciliation
 
