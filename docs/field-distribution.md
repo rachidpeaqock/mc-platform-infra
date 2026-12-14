@@ -1,7 +1,13 @@
 # Field distribution: how the app reaches site phones (MC-1131)
 
-**Status: decided 2026-12-14 for the pilot.** The pilot gets a sideloaded, signed APK. The store
-channel for the rollout needs the owner, because it needs a Google Play developer account (§4).
+**Status: superseded 2026-12-14 by the owner. Field is used as the responsive web app**, at
+<https://kind-glacier-044a19d0f.3.azurestaticapps.net>, in the phone's browser. The Android app is
+not a priority for now. Nothing below is deleted: the release workflow and the upload key stay in
+place if the Android app comes back. Until then, nobody needs to install an APK, and no store account
+is needed.
+
+*The rest of this page is the earlier decision:* the pilot was to get a sideloaded, signed APK, and the
+store channel for the rollout needed the owner, because it needs a Google Play developer account (§4).
 
 Context: [field-production-study.md](./field-production-study.md) (the "Field has never run on a
 phone" risk), [field-identity.md](./field-identity.md) (personal phones and shared devices),
