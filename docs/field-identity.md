@@ -158,6 +158,20 @@ sign-in, which now works):
 
 Steps 1–3 stay with the owner. Step 4 can be run from this machine once a guest token exists.
 
+**Shared-device mode (MC-1104b, 2026-12-14).** The `FIELD_DEVICE` app role (users) was added to
+the API registration from the development machine. Still with the owner, per weighbridge:
+
+1. Create one Entra account for the phone (a name like `weighbridge-north@<tenant>`, never a
+   person's), assign it `FIELD_DEVICE` on the Milestone Command API's enterprise application, and
+   sign in once on the phone with it.
+2. In Templates, Registers, Shared phones, add the people who record there, with their stations
+   and PINs.
+3. On the phone, open a shift as one of them and record one ticket. The office sees the ticket
+   with the person's name; a shift opened offline shows "PIN not checked".
+
+The phone's sign-in lives in `sessionStorage` (as for every Field user), so it asks again after
+the app is closed. That is acceptable for the pilot and noted for MC-1131.
+
 ## 7. The work this creates
 
 | Story | What | Points | Sprint |
