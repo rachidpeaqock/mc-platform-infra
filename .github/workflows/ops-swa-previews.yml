@@ -11,6 +11,10 @@ name: Ops · Static Web App previews
 # Only previews go: production is the environment named `default` and is
 # never touched. Without `apply` it lists what it would delete.
 #
+# --no-wait: the deploy identity is Contributor on the group only, and the
+# CLI polls the operation at subscription scope (AuthorizationFailed).
+# Run it again without `apply` to see what is left.
+#
 #   gh workflow run ops-swa-previews.yml -f apply=true
 
 on:
@@ -50,7 +54,7 @@ jobs:
             for env in $(az staticwebapp environment list -n "$app" -g "$RG" --query "[?name!='default'].name" -o tsv); do
               if [ "$APPLY" = true ]; then
                 echo "deleting $app / $env"
-                az staticwebapp environment delete -n "$app" -g "$RG" --environment-name "$env" --yes
+                az staticwebapp environment delete -n "$app" -g "$RG" --environment-name "$env" --yes --no-wait
               else
                 echo "would delete $app / $env"
               fi
