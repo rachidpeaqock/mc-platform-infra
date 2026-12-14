@@ -1659,6 +1659,18 @@ how the forms would win.
 
 **Sprint total: 24.** ⚠️ Above the recent 20–21: MC-1104a came out of the MC-1104 spike. The pilot gate needs it, so if the sprint can't carry it, MC-1114 moves.
 
+### Added 2026-12-14 at the owner's request: what a milestone costs
+
+The owner's ask: a milestone had no link to the register data; we need what each one costs us in manpower, equipment, materials and suppliers. Cost lines live in production-service beside the registers, holding the milestone by its bare id. The rate card is a separate table, so the field never sees prices. A line copies its rate when it is entered, so a later rate change never rewrites history.
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| **MC-1171** | As **P5**, a **Crews** register: name, trade, headcount, employer (own staff or a supplier). Office only, never proposed from the field | 2 | ✅ **Done, deployed 2026-12-14**: [mc-production-service#6](https://github.com/rachidpeaqock/mc-production-service/pull/6) (V4, contract 1.3.0); Crews tab in [mc-templates#10](https://github.com/rachidpeaqock/mc-templates/pull/10) |
+| **MC-1172** | As **P5**, a **rate card**: what one hour, day, trip or unit of a crew, driver, vehicle, machine or product costs. A product is priced in its own unit; a rate is changed, never removed | 2 | ✅ **Done, deployed 2026-12-14**: `PUT /rates/{register}/{entry}/{unit}`; a Rate column and rate fields in the Registers edit panel (mc-templates#10). Harness 151/151 |
+| **MC-1173** | As **P2/P3**, **cost lines** on a milestone: category, the register entry, payee, planned and actual quantity, rate; amounts computed by the server, totals by currency and category, a per-project roll-up | 3 | ✅ **Done, deployed 2026-12-14**: mc-production-service#6. A crew's employer or a rented truck's owner is the default payee; the rate comes from the card when not given; a subcontract needs its supplier; removal is soft. 82 tests, CI green; V4 migrated on the live database |
+| **MC-1174** | As **P2**, the cost in **Dashboards**: a Cost section in the milestone drawer (totals, bars per category, lines; add, edit, remove) and a cost-by-milestone table on the project's Cost tab | 3 | ✅ **Done, deployed 2026-12-14**: [mc-dashboards#8](https://github.com/rachidpeaqock/mc-dashboards/pull/8). Harness 138/138, 11 new. Shipped with design system 0.3.0 ([mc-design-system#1](https://github.com/rachidpeaqock/mc-design-system/pull/1)) |
+| **MC-1175** | As **P2**, **actual quantities counted from tickets**: hours, trips and tonnes recorded in the field fill the actual column instead of being typed | 3 | ⬜ Next. Needs a ticket's milestone (MC-1152, Sprint 30) |
+
 ## Sprint 27 — French and Arabic
 
 | ID | Story | Pts | Status |
