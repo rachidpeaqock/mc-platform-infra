@@ -383,6 +383,13 @@ module production 'modules/container-app.bicep' = {
       // container of their own the service creates on first use. No new
       // resource; storage grows with photographs.
       { name: 'PHOTO_CONTAINER', value: 'ticket-photos' }
+      // MC-1132 (D7): the ticket outbox relay sends to the same hub and
+      // project-<id> groups as milestone-service, as the same identity
+      // (already Web PubSub Service Owner). No new resource. Free_F1 allows
+      // 20,000 messages a day; a pilot site's few hundred tickets fit.
+      { name: 'REALTIME_ENDPOINT', value: webpubsub.outputs.endpoint }
+      { name: 'REALTIME_HUB', value: webpubsub.outputs.hub }
+      { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
     ])
     secrets: [
       { name: 'db-password', envName: 'DB_PASSWORD', keyVaultUrl: '${secretUrl}pg-production-svc-password' }
