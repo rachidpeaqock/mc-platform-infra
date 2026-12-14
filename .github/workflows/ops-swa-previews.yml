@@ -1,0 +1,59 @@
+name: Ops · Static Web App previews
+
+# Delete pull-request preview environments that outlived their PR.
+#
+# Until 2026-12-14 the app repos never ran on a PR's `closed` event, so no
+# preview was ever torn down. The free plan allows a handful; mc-field hit
+# the limit ("already has the maximum number of staging environments") and
+# its PR deploys failed. angular-app.yml now closes a preview when its PR
+# closes; this clears what built up before that.
+#
+# Only previews go: production is the environment named `default` and is
+# never touched. Without `apply` it lists what it would delete.
+#
+#   gh workflow run ops-swa-previews.yml -f apply=true
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete (true) or only list (false)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  previews:
+    runs-on: ubuntu-latest
+    env:
+      RG: rg-milestone-command-dev
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: List, and delete when asked
+        env:
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          for app in $(az staticwebapp list -g "$RG" --query "[].name" -o tsv); do
+            echo "::group::$app"
+            az staticwebapp environment list -n "$app" -g "$RG" \
+              --query "[].{env:name, branch:sourceBranch, title:pullRequestTitle, status:status}" -o table
+            for env in $(az staticwebapp environment list -n "$app" -g "$RG" --query "[?name!='default'].name" -o tsv); do
+              if [ "$APPLY" = true ]; then
+                echo "deleting $app / $env"
+                az staticwebapp environment delete -n "$app" -g "$RG" --environment-name "$env" --yes
+              else
+                echo "would delete $app / $env"
+              fi
+            done
+            echo "::endgroup::"
+          done
