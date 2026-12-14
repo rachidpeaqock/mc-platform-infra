@@ -11,9 +11,10 @@ name: Ops · Static Web App previews
 # Only previews go: production is the environment named `default` and is
 # never touched. Without `apply` it lists what it would delete.
 #
-# --no-wait: the deploy identity is Contributor on the group only, and the
-# CLI polls the operation at subscription scope (AuthorizationFailed).
-# Run it again without `apply` to see what is left.
+# The delete goes through, but the CLI then polls the operation at
+# subscription scope, where the deploy identity (Contributor on the group)
+# may not read: AuthorizationFailed. So a failed poll is not a failure;
+# the listing at the end is the proof, and fails the run if any is left.
 #
 #   gh workflow run ops-swa-previews.yml -f apply=true
 
@@ -54,10 +55,25 @@ jobs:
             for env in $(az staticwebapp environment list -n "$app" -g "$RG" --query "[?name!='default'].name" -o tsv); do
               if [ "$APPLY" = true ]; then
                 echo "deleting $app / $env"
-                az staticwebapp environment delete -n "$app" -g "$RG" --environment-name "$env" --yes --no-wait
+                az staticwebapp environment delete -n "$app" -g "$RG" --environment-name "$env" --yes \
+                  || echo "::notice::$app / $env: delete sent; its status poll was refused (see the header)" 
               else
                 echo "would delete $app / $env"
               fi
             done
             echo "::endgroup::"
           done
+
+      - name: What is left
+        if: inputs.apply
+        run: |
+          set -euo pipefail
+          sleep 30
+          left=0
+          for app in $(az staticwebapp list -g "$RG" --query "[].name" -o tsv); do
+            for env in $(az staticwebapp environment list -n "$app" -g "$RG" --query "[?name!='default'].name" -o tsv); do
+              echo "still there: $app / $env"; left=$((left+1))
+            done
+          done
+          echo "previews left: $left"
+          [ "$left" -eq 0 ]
