@@ -172,6 +172,27 @@ the API registration from the development machine. Still with the owner, per wei
 The phone's sign-in lives in `sessionStorage` (as for every Field user), so it asks again after
 the app is closed. That is acceptable for the pilot and noted for MC-1131.
 
+**Bulk invitations (MC-1104a, 2026-12-15).** identity-service is deployed with
+`POST /api/v1/users/invitations` switched off: it answers 503 `invitations.unavailable` and
+sends nothing to Entra. To switch it on, the owner, as a tenant administrator:
+
+1. Choose the identity that will call Graph. A dedicated user-assigned identity, attached to
+   ca-identity-service only, keeps the other services, which share `id-milestone-command`, from
+   inheriting the right to invite.
+2. Grant that identity's service principal the Microsoft Graph **application** permissions
+   `User.Invite.All`, `User.Read.All` and `AppRoleAssignment.ReadWrite.All` (admin consent).
+3. Set on ca-identity-service:
+   - `INVITATIONS_ENABLED=true`
+   - `INVITATIONS_REDIRECT_URL`: the Field app's address
+   - `INVITATIONS_API_SP_ID`: the object id of the Milestone Command API's enterprise application
+   - `INVITATIONS_FIELD_ROLE_ID`: the FIELD app role's id
+   - `INVITATIONS_GRAPH_CLIENT_ID`: the identity from step 1's client id; without it, the app's
+     `AZURE_CLIENT_ID` is used
+4. Invite one test address the owner controls, and complete the §6 phone check with it.
+
+The FIELD role is assigned to each guest directly rather than through a "Field checkers" group:
+assigning an app role through a group needs Entra ID P1, which this tenant does not have.
+
 ## 7. The work this creates
 
 | Story | What | Points | Sprint |
