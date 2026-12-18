@@ -135,6 +135,12 @@ jobs:
           # deployer here; a person sets them in their own shell (runbook §1).
           MC_DEPLOYER_OBJECT_ID: ${{ vars.AZURE_PRINCIPAL_OBJECT_ID }}
           MC_CONTAINER_ENV_NAME: ${{ vars.CONTAINER_ENV_NAME }}
+          # The AI assistant's switch (runbook §8.3). Without these a platform
+          # deploy from here sets ASSISTANT_ENABLED=false, even when a person
+          # switched it on from their own shell. Unset = off, as before.
+          MC_ASSISTANT_FOUNDRY_RESOURCE: ${{ vars.MC_ASSISTANT_FOUNDRY_RESOURCE }}
+          MC_ASSISTANT_ANTHROPIC_DIRECT: ${{ vars.MC_ASSISTANT_ANTHROPIC_DIRECT }}
+          MC_ASSISTANT_PRIMARY: ${{ vars.MC_ASSISTANT_PRIMARY || 'foundry' }}
         run: |
           set -euo pipefail
           az bicep install

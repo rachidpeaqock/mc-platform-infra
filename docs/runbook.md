@@ -627,7 +627,13 @@ Nothing is stored except one ledger row per draft (`assistant_usage`: who, when,
 cost). Why and what it costs: [ai-template-assistant-study.md](ai-template-assistant-study.md).
 
 **Off by default.** With no provider configured, template-service answers 503 `assistant.unavailable`
-and the rest of the estate is unchanged.
+and the rest of the estate is unchanged. The same switch covers "Ask AI" in the template editor and
+Ask Pilot on every office page (MC-1200): off, Pilot says "Pilot is not switched on for this platform yet.".
+
+**From the Infra workflow** (Actions → Infra → platform → deploy), the switch is read from the repo
+variables `MC_ASSISTANT_FOUNDRY_RESOURCE`, `MC_ASSISTANT_ANTHROPIC_DIRECT` and `MC_ASSISTANT_PRIMARY`
+(Settings → Secrets and variables → Actions → Variables). Unset = off. Set them before a platform deploy
+from there, or that deploy switches the assistant off again.
 
 **Two providers, one switch (2026-12-11).** The same model can be reached on Foundry (below) or from
 Anthropic directly, the plan B for the Azure block. Configure either or both:
