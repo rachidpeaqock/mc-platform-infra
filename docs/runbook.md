@@ -700,6 +700,41 @@ Then one real draft from the Templates app, and its row:
 platform (the assistant answers 503); to stop everything, delete the deployment `claude-opus-5-5` on
 `ai-milestone-command-dev` and disable the key at platform.claude.com.
 
+### 8.5 Users and roles, and adding members (switched on 2026-12-19)
+
+Administrators manage people from Templates → Users and roles: add a member (an Entra account with
+a temporary password, shown once), and give or take roles. Nobody needs the Entra portal for it.
+identity-service calls Microsoft Graph as **`id-mc-directory-dev`**, an identity only
+ca-identity-service carries (platform.bicep creates it). The switch is in `platform.dev.bicepparam`:
+`directoryAccess`, `apiServicePrincipalId` (the API's enterprise application), `memberDomain`.
+
+That identity needs four Microsoft Graph **application** permissions, granted once by a tenant
+administrator (done 2026-12-19, from the owner's Azure CLI sign-in):
+
+| Permission | For |
+|---|---|
+| `User.Read.All` | find people in the directory |
+| `Application.Read.All` | read the API's app roles and whether a role is required |
+| `AppRoleAssignment.ReadWrite.All` | give and take roles |
+| `User.ReadWrite.All` | create member accounts |
+
+```bash
+MI=$(az identity show -g rg-milestone-command-dev -n id-mc-directory-dev --query principalId -o tsv)
+GRAPH=$(az ad sp show --id 00000003-0000-0000-c000-000000000000 --query id -o tsv)
+for p in User.Read.All Application.Read.All AppRoleAssignment.ReadWrite.All User.ReadWrite.All; do
+  ROLE=$(az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "appRoles[?value=='$p'].id" -o tsv)
+  az rest --method post --url "https://graph.microsoft.com/v1.0/servicePrincipals/$MI/appRoleAssignments" \
+    --headers Content-Type=application/json \
+    --body "{\"principalId\":\"$MI\",\"resourceId\":\"$GRAPH\",\"appRoleId\":\"$ROLE\"}"
+done
+```
+
+⚠️ `User.ReadWrite.All` lets identity-service create and change any user in the tenant, so only
+`ADMIN` reaches it, and the identity is carried by no other service. Every role change is recorded
+in `access_change`. **Off again:** `directoryAccess = false` and redeploy platform; to remove the
+right itself, delete the identity's Graph app role assignments (Entra → Enterprise applications →
+id-mc-directory-dev → Permissions).
+
 ---
 
 ## 9. Not hardened yet — the list, so it is not a surprise

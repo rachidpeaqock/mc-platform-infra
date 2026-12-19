@@ -72,6 +72,15 @@ param assistantAnthropicDirect bool = false
 @description('With both providers configured: which is asked first. The other takes over when it fails.')
 param assistantPrimary string = 'foundry'
 
+@description('The Milestone Command API\'s enterprise application (service principal object id). Users and roles reads and gives its app roles. Empty = Users and roles changes nothing.')
+param apiServicePrincipalId string = ''
+
+@description('Users and roles changes roles in Entra (MC-1190). Needs id-mc-directory to hold the Graph permissions (runbook §8.5).')
+param directoryAccess bool = false
+
+@description('Domain of the sign-in names of members added from Users and roles. Empty = adding members is off.')
+param memberDomain string = ''
+
 @description('Entra user who may administer Postgres without the password (object id). Empty skips it.')
 param postgresEntraAdminObjectId string = ''
 
@@ -84,6 +93,16 @@ param postgresEntraAdminLogin string = ''
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
   name: 'id-mc-apps-${env}'
+}
+
+// The identity that holds identity-service's Microsoft Graph permissions
+// (read and give app roles, find and add members). Carried by
+// ca-identity-service alone, so the services that share id-mc-apps never
+// inherit the right to change who can sign in. The permissions themselves
+// are granted once by a tenant administrator (runbook §8.5).
+resource directoryIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: 'id-mc-directory-${env}'
+  location: location
 }
 
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
@@ -281,6 +300,7 @@ module identitySvc 'modules/container-app.bicep' = {
     location: location
     environmentId: containerEnv.outputs.id
     identityId: identity.id
+    extraIdentityIds: [directoryIdentity.id]
     registryServer: acr
     image: '${acr}/mc-identity-service:${imageTag}'
     port: 8083
@@ -295,6 +315,11 @@ module identitySvc 'modules/container-app.bicep' = {
       { name: 'DB_URL', value: jdbc(postgres.outputs.fqdn, 'identity_db') }
       { name: 'DB_USER', value: 'identity_svc' }
       { name: 'SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE', value: '4' }
+      // Users and roles (MC-1190) and adding members: Graph as id-mc-directory.
+      { name: 'ACCESS_ENABLED', value: directoryAccess && !empty(apiServicePrincipalId) ? 'true' : 'false' }
+      { name: 'ACCESS_MEMBER_DOMAIN', value: directoryAccess ? memberDomain : '' }
+      { name: 'INVITATIONS_API_SP_ID', value: apiServicePrincipalId }
+      { name: 'INVITATIONS_GRAPH_CLIENT_ID', value: directoryIdentity.properties.clientId }
     ])
     secrets: [
       { name: 'db-password', envName: 'DB_PASSWORD', keyVaultUrl: '${secretUrl}pg-identity-svc-password' }
