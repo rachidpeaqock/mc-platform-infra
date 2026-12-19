@@ -23,6 +23,9 @@ param environmentId string
 @description('User-assigned identity that pulls images and reads secrets')
 param identityId string
 
+@description('Further user-assigned identities this app alone carries, such as one holding Microsoft Graph permissions. Resource ids.')
+param extraIdentityIds array = []
+
 @description('Full image reference, e.g. acr.azurecr.io/mc-milestone-service:main')
 param image string
 
@@ -63,9 +66,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   location: location
   identity: {
     type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${identityId}': {}
-    }
+    userAssignedIdentities: union({ '${identityId}': {} }, toObject(extraIdentityIds, id => id, id => {}))
   }
   properties: {
     managedEnvironmentId: environmentId

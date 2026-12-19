@@ -35,6 +35,13 @@ param assistantFoundryResource = readEnvironmentVariable('MC_ASSISTANT_FOUNDRY_R
 param assistantAnthropicDirect = readEnvironmentVariable('MC_ASSISTANT_ANTHROPIC_DIRECT', 'false') == 'true'
 param assistantPrimary = readEnvironmentVariable('MC_ASSISTANT_PRIMARY', 'foundry')
 
+// Users and roles, and adding members from it (runbook §8.5). Identifiers
+// only. Switched on 2026-12-19 at the owner's request: the client manages
+// their people from the app, not from Entra.
+param apiServicePrincipalId = '090607af-36fa-466a-ae3c-6b86eada4e7a'
+param directoryAccess = true
+param memberDomain = 'rachidouahmanetdioutlook.onmicrosoft.com'
+
 // The tenant every service pins issuer-uri to. An identifier, in every
 // token; also the default in each application.yml.
 param entraTenantId = '66b0550e-81b1-4eed-8d93-8d140e161105'
